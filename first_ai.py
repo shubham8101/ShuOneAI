@@ -26,3 +26,5 @@ for step in range(500):
 # 5. Test on a brand-new number (X = 10 -> answer should be ~21)
 test_input = torch.tensor([[10.0]], device=device)
 print("AI prediction for 10:", round(model(test_input).item(), 2))
+print("Learned weight (should be ~2.0):", round(model.weight.item(), 4))
+print("Learned bias (should be ~1.0):", round(model.bias.item(), 4))
