@@ -2,26 +2,23 @@ import time
 import math
 import torch
 from model import ShuOneModel
+from vocab import VOCAB_SIZE, encode, decode
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-print("Training Upgraded ShuOneAI v1 on:", torch.cuda.get_device_name(0))
+dev_name = torch.cuda.get_device_name(0) if device == "cuda" else "CPU"
+print(f"Training Upgraded ShuOneAI v1 on: {dev_name}")
 
-# 1. Load dataset
+# 1. Load dataset using shared vocab.py
 with open("data/shakespeare.txt", "r", encoding="utf-8") as f:
-    text = f.read()
+    text = f.read().replace("\r\n", "\n")
 
-chars = sorted(list(set(text)))
-vocab_size = len(chars)
-char_to_idx = {ch: i for i, ch in enumerate(chars)}
-idx_to_char = {i: ch for i, ch in enumerate(chars)}
-
-data = torch.tensor([char_to_idx[c] for c in text], dtype=torch.long)
+data = torch.tensor(encode(text), dtype=torch.long)
 n = int(0.9 * len(data))
 train_data, val_data = data[:n], data[n:]
 
-# Upgraded Config (~3.2M Parameters)
+# Upgraded Config (~4.8M Parameters)
 config = {
-    "vocab_size": vocab_size,
+    "vocab_size": VOCAB_SIZE,
     "block_size": 256,
     "n_embd": 256,
     "n_head": 8,
@@ -58,7 +55,7 @@ def estimate_loss(model):
         losses = torch.zeros(40)
         for k in range(40):
             X, Y = get_batch(split)
-            with torch.amp.autocast("cuda", dtype=torch.float16):
+            with torch.amp.autocast("cuda", enabled=(device == "cuda"), dtype=torch.float16):
                 _, loss = model(X, Y)
             losses[k] = loss.item()
         out[split] = losses.mean().item()
@@ -69,12 +66,11 @@ model = ShuOneModel(**config).to(device)
 print(f"Total Parameters: {sum(p.numel() for p in model.parameters()):,}\n")
 
 optimizer = torch.optim.AdamW(model.parameters(), lr=max_lr, weight_decay=0.1)
-scaler = torch.amp.GradScaler("cuda")
+scaler = torch.amp.GradScaler("cuda", enabled=(device == "cuda"))
 
 best_val_loss = float("inf")
 start_time = time.time()
 
-# 2. Training Loop
 for step in range(max_iters + 1):
     lr = get_lr(step)
     for param_group in optimizer.param_groups:
@@ -89,15 +85,13 @@ for step in range(max_iters + 1):
             torch.save({
                 "model_state": model.state_dict(),
                 "config": config,
-                "char_to_idx": char_to_idx,
-                "idx_to_char": idx_to_char,
             }, "brains/shuone_v1.pth")
             status = " [Saved Best Brain]"
         print(f"Step {step:4d} | Train: {losses['train']:.4f} | Val: {losses['val']:.4f} | LR: {lr:.5f} | {elapsed:.1f}s{status}")
 
     xb, yb = get_batch("train")
     optimizer.zero_grad(set_to_none=True)
-    with torch.amp.autocast("cuda", dtype=torch.float16):
+    with torch.amp.autocast("cuda", enabled=(device == "cuda"), dtype=torch.float16):
         _, loss = model(xb, yb)
     scaler.scale(loss).backward()
     scaler.unscale_(optimizer)
@@ -105,12 +99,12 @@ for step in range(max_iters + 1):
     scaler.step(optimizer)
     scaler.update()
 
-# 3. Generate with the Best Saved Brain
-ckpt = torch.load("brains/shuone_v1.pth", map_location=device, weights_only=False)
+# Generate with the Best Saved Brain
+ckpt = torch.load("brains/shuone_v1.pth", map_location=device, weights_only=True)
 model.load_state_dict(ckpt["model_state"])
 model.eval()
 
 context = torch.zeros((1, 1), dtype=torch.long, device=device)
-output_ids = model.generate(context, max_new_tokens=400, temperature=0.8, top_k=40)[0].tolist()
-print("\n--- Upgraded ShuOneAI v1 (3.2M Params) Output ---")
-print("".join([idx_to_char[i] for i in output_ids]))
+output_ids = model.generate(context, max_new_tokens=300, temperature=0.8, top_k=40)[0].tolist()
+print("\n--- Upgraded ShuOneAI v1 (4.8M Params) Output ---")
+print(decode(output_ids))

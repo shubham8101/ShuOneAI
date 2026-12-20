@@ -1,65 +1,71 @@
 import time
 import math
+import random
 import torch
 from model import ShuOneModel
+from vocab import VOCAB_SIZE, PAD_ID, encode, normalize
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-print("Training Fixed SFT ShuOneAI Chat Brain on:", torch.cuda.get_device_name(0))
+dev_name = torch.cuda.get_device_name(0) if device == "cuda" else "CPU"
+print(f"Fine-Tuning ShuOneAI (4.8M) on: {dev_name}")
 
 with open("data/chat_data.txt", "r", encoding="utf-8") as f:
-    raw_lines = [line.strip().lower() for line in f if line.strip()]
+    raw_lines = [line.strip() for line in f if line.strip()]
 
-# Pair up every (user, shuone) conversation cleanly
 pairs = []
 for i in range(0, len(raw_lines) - 1, 2):
-    pairs.append(raw_lines[i] + "\n" + raw_lines[i + 1] + "\n")
+    user_part = normalize(raw_lines[i].replace("user:", "", 1))
+    bot_part = raw_lines[i + 1].replace("shuone:", "", 1).strip().lower()
+    pairs.append(f"user: {user_part}\nshuone: {bot_part}\n")
 
-full_text = "".join(pairs)
-chars = sorted(list(set(full_text)))
-pad_char = "\0"
-if pad_char not in chars:
-    chars.insert(0, pad_char)
+random.seed(42)
+random.shuffle(pairs)
 
-vocab_size = len(chars)
-char_to_idx = {ch: i for i, ch in enumerate(chars)}
-idx_to_char = {i: ch for i, ch in enumerate(chars)}
-pad_id = char_to_idx[pad_char]
+MAX_LEN = 144  # Fits all pairs cleanly without cutting off '\n'
+X_list, Y_list = [], []
 
-# Encode every Q&A pair starting at position 0 (padded to block_size + 1)
-block_size = 128
-encoded_pairs = []
 for p in pairs:
-    ids = [char_to_idx[c] for c in p][: block_size + 1]
-    ids += [pad_id] * (block_size + 1 - len(ids))
-    encoded_pairs.append(ids)
+    prompt_len = len(p.split("shuone:")[0]) + len("shuone:")
+    ids = encode(p)[: MAX_LEN + 1]
+    ids += [PAD_ID] * (MAX_LEN + 1 - len(ids))
 
-pair_tensor = torch.tensor(encoded_pairs, dtype=torch.long, device=device)
+    x = ids[:-1]
+    y = [
+        t if (i >= prompt_len - 1 and t != PAD_ID) else -100
+        for i, t in enumerate(ids[1:])
+    ]
+    X_list.append(x)
+    Y_list.append(y)
 
-config = {
-    "vocab_size": vocab_size,
-    "block_size": block_size,
-    "n_embd": 128,
-    "n_head": 4,
-    "n_layer": 4,
-    "dropout": 0.1,
-}
+X_all = torch.tensor(X_list, dtype=torch.long, device=device)
+Y_all = torch.tensor(Y_list, dtype=torch.long, device=device)
 
-batch_size = 32
-max_iters = 2000
-max_lr = 1e-3
-min_lr = 1e-4
+split_idx = max(1, int(0.85 * len(X_all)))
+X_train, Y_train = X_all[:split_idx], Y_all[:split_idx]
+X_val, Y_val = X_all[split_idx:], Y_all[split_idx:]
+
+# Load Pretrained 4.8M Base Model
+base_ckpt = torch.load("brains/shuone_v1.pth", map_location=device, weights_only=True)
+config = base_ckpt["config"]
+config["dropout"] = 0.15
+
+model = ShuOneModel(**config).to(device)
+model.load_state_dict(base_ckpt["model_state"])
+print(f"Loaded Pretrained Base Brain! ({sum(p.numel() for p in model.parameters()):,} params)")
+print(f"Train Pairs: {len(X_train)} | Val Pairs: {len(X_val)}\n")
+
+batch_size = 16
+max_iters = 600
+max_lr = 2e-4
+min_lr = 2e-5
 
 def get_batch():
-    ix = torch.randint(len(pair_tensor), (batch_size,))
-    batch = pair_tensor[ix]
-    return batch[:, :-1], batch[:, 1:]
+    ix = torch.randint(len(X_train), (batch_size,))
+    return X_train[ix], Y_train[ix]
 
 def get_lr(step):
     decay = step / max_iters
     return min_lr + 0.5 * (1.0 + math.cos(math.pi * decay)) * (max_lr - min_lr)
-
-model = ShuOneModel(**config).to(device)
-print(f"Pairs: {len(pairs)} | Parameters: {sum(p.numel() for p in model.parameters()):,}\n")
 
 optimizer = torch.optim.AdamW(model.parameters(), lr=max_lr, weight_decay=0.05)
 start_time = time.time()
@@ -76,13 +82,15 @@ for step in range(max_iters + 1):
     torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
     optimizer.step()
 
-    if step % 400 == 0:
-        print(f"Step {step:4d} | Loss: {loss.item():.4f} | LR: {lr:.5f} | {time.time() - start_time:.1f}s")
+    if step % 150 == 0:
+        model.eval()
+        with torch.no_grad():
+            _, val_loss = model(X_val, Y_val)
+        model.train()
+        print(f"Step {step:3d} | Train: {loss.item():.4f} | Val: {val_loss.item():.4f} | {time.time() - start_time:.1f}s")
 
 torch.save({
     "model_state": model.state_dict(),
     "config": config,
-    "char_to_idx": char_to_idx,
-    "idx_to_char": idx_to_char,
 }, "brains/shuone_chat_v1.pth")
-print("\nFixed SFT Chat Brain saved to brains/shuone_chat_v1.pth!")
+print("\nFine-Tuned Chat Brain saved to brains/shuone_chat_v1.pth!")
