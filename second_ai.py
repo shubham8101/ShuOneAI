@@ -4,9 +4,9 @@ import torch.nn as nn
 device = "cuda" if torch.cuda.is_available() else "cpu"
 print("Training on:", torch.cuda.get_device_name(0))
 
-# 1. Data: Curved pattern (Y = X^2)
-X = torch.tensor([[-3.0], [-2.0], [-1.0], [0.0], [1.0], [2.0], [3.0]], device=device)
-Y = torch.tensor([[9.0], [4.0], [1.0], [0.0], [1.0], [4.0], [9.0]], device=device)
+# 1. Data: 100 points between -3 and 3 (Y = X^2)
+X = torch.linspace(-3.0, 3.0, 100, device=device).unsqueeze(1)
+Y = X ** 2
 
 # 2. Multi-layer Neural Network (1 input -> 16 neurons -> 16 neurons -> 1 output)
 model = nn.Sequential(
