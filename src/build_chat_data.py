@@ -1,9 +1,10 @@
 """
 build_chat_data.py
-Generates a clean, diverse, 100% hand-written Q&A dataset (data/chat_data.txt)
-for ShuOneAI Phase 2 Supervised Fine-Tuning (SFT).
+Builds a clean, factually consistent Q&A dataset (data/chat_data.txt)
+for ShuOneAI Supervised Fine-Tuning (SFT) from hand-written intent templates.
 
-No pre-trained models or external APIs are used.
+Rule: Every reply inside an intent group is a factually valid answer
+to EVERY question phrasing in that same group (zero cross-contamination).
 Every pair fits within MAX_LEN = 144 chars and uses shared vocab.py normalization.
 """
 
@@ -12,14 +13,18 @@ import random
 import string
 
 MAX_LEN = 144
-VALID_CHARS = set(["\0", "\n", "\t"] + [c for c in string.printable if c not in ("\n", "\t", "\r", "\x0b", "\x0c")])
+VALID_CHARS = set(
+    ["\0", "\n", "\t"]
+    + [c for c in string.printable if c not in ("\n", "\t", "\r", "\x0b", "\x0c")]
+)
 
 def normalize(text):
     return " ".join(text.lower().split()).rstrip("?!. ")
 
 # Format: (list_of_user_phrasings, list_of_varied_replies)
+# Strict rule: every reply must accurately answer every question in its tuple.
 INTENTS = [
-    # 1. Greetings
+    # --- Smalltalk & Identity ---
     (
         ["hi", "hello", "hey", "hii", "hiii", "yo", "heyy", "hi there", "hello there", "hey shuone", "hi shuone", "hello shuone"],
         [
@@ -31,7 +36,6 @@ INTENTS = [
             "hey there! i am running locally on your laptop.",
         ],
     ),
-    # 2. Good morning
     (
         ["good morning", "morning", "gm", "very good morning", "good morning shuone", "hey good morning"],
         [
@@ -41,7 +45,6 @@ INTENTS = [
             "hi, good morning! what are we working on today?",
         ],
     ),
-    # 3. Good afternoon / evening
     (
         ["good afternoon", "afternoon", "good evening", "evening", "hey good evening"],
         [
@@ -51,7 +54,6 @@ INTENTS = [
             "hello! what would you like to talk about right now?",
         ],
     ),
-    # 4. Good night
     (
         ["good night", "gn", "night", "good night shuone", "going to sleep", "time to sleep"],
         [
@@ -61,7 +63,6 @@ INTENTS = [
             "rest up! we will keep improving shuone ai tomorrow.",
         ],
     ),
-    # 5. How are you
     (
         ["how are you", "how are u", "how r u", "whats up", "what is up", "sup", "how is it going", "are you okay", "how do you do", "kya haal hai"],
         [
@@ -72,7 +73,6 @@ INTENTS = [
             "i am fine and always learning from better data.",
         ],
     ),
-    # 6. User says they are good / fine
     (
         ["i am good", "i am fine", "im good", "im fine", "doing good", "all good", "great", "pretty good", "i am doing well"],
         [
@@ -82,7 +82,6 @@ INTENTS = [
             "great to know! i am ready whenever you are.",
         ],
     ),
-    # 7. Identity / Who are you
     (
         ["who are you", "who r u", "what are you", "tell me about yourself", "introduce yourself", "whi are you", "who is this", "are you an ai", "are you a bot"],
         [
@@ -93,7 +92,6 @@ INTENTS = [
             "i am a compact neural network learning english step by step.",
         ],
     ),
-    # 8. Name
     (
         ["what is your name", "whats your name", "your name", "what should i call you", "whats ur name", "tell me your name", "who am i talking to"],
         [
@@ -103,7 +101,6 @@ INTENTS = [
             "my name is shuone ai, built from scratch in pytorch.",
         ],
     ),
-    # 9. Creator / Who made you
     (
         ["who made you", "who built you", "who created you", "who is your creator", "who made u", "who built u", "who trained you", "whose project are you", "who owns you"],
         [
@@ -114,7 +111,6 @@ INTENTS = [
             "my creator is shubham, using pure pytorch and local gpu training.",
         ],
     ),
-    # 10. Location / Origin
     (
         ["where are you from", "where were you made", "where are you created", "which country are you from", "so you are from maharashtra", "are you from india", "are you indian", "where do you live"],
         [
@@ -124,7 +120,6 @@ INTENTS = [
             "i was built in maharashtra, using python and pytorch.",
         ],
     ),
-    # 11. Really / Surprise / Checking authenticity
     (
         ["really", "oh really", "for real", "is that true", "are you serious", "no way", "seriously", "actually"],
         [
@@ -135,7 +130,6 @@ INTENTS = [
             "yes! i can make mistakes because my dataset is still small.",
         ],
     ),
-    # 12. Capabilities (honest!)
     (
         ["what can you do", "what things you can do", "what do you know", "how can you help me", "what are your features", "what topics do you know", "what can u do"],
         [
@@ -146,7 +140,6 @@ INTENTS = [
             "i cannot search the web or run tools, but i can chat about basics i learned.",
         ],
     ),
-    # 13. Coding request (honest!)
     (
         ["can you code for me", "write code for me", "can you code", "can you program", "help me code", "write python code", "debug my code"],
         [
@@ -156,7 +149,6 @@ INTENTS = [
             "i am still learning to code, so ask me about basics like python or loss.",
         ],
     ),
-    # 14. Why were you created
     (
         ["why were you created", "why you created", "why do you exist", "what is your purpose", "why did shubham make you", "what is your goal"],
         [
@@ -166,7 +158,6 @@ INTENTS = [
             "i exist as a hands on project to build a language model step by step.",
         ],
     ),
-    # 15. What are you doing
     (
         ["what are you doing", "what r u doing", "what are u doing", "what is going on", "what are you working on", "what now"],
         [
@@ -176,7 +167,6 @@ INTENTS = [
             "reading your prompt and generating a reply token by token.",
         ],
     ),
-    # 16. How do you work
     (
         ["how do you work", "how are you trained", "how do you reply", "how does shuone work", "explain how you work", "what is your architecture"],
         [
@@ -186,18 +176,23 @@ INTENTS = [
             "my brain stacks transformer blocks with attention, layernorm, and gelu.",
         ],
     ),
-    # 17. Are you smart / GPT / ChatGPT comparison
     (
-        ["are you smart", "are you chatgpt", "are you gemini", "are you better than chatgpt", "how smart are you", "what is your iq", "why are you dumb"],
+        ["are you chatgpt", "are you gemini", "are you claude", "are you better than chatgpt"],
         [
-            "i am nowhere near big llms yet, just a tiny model learning on one laptop.",
-            "no, i am shuone ai. big models train on billions of times more text.",
-            "my brain is tiny compared to cloud models, so i still get things wrong.",
-            "i am small on purpose so i can train locally on an rtx 3050.",
-            "not very smart yet! better data and more training help me improve.",
+            "no, i am shuone ai, a tiny local transformer built from scratch.",
+            "no! big cloud models train on billions of times more text than i do.",
+            "i am shuone ai, not a cloud llm. i run offline on one laptop gpu.",
         ],
     ),
-    # 18. Can you access internet / real time / weather / time
+    (
+        ["are you smart", "how smart are you", "what is your iq", "why are you dumb"],
+        [
+            "i am still tiny and learning on one laptop, so i often make mistakes.",
+            "not very smart yet! better data and more training help me improve.",
+            "my brain has only 4.8 million params, so i only know short basics.",
+            "i am small on purpose so i can train locally on an rtx 3050.",
+        ],
+    ),
     (
         ["what time is it", "what is the date", "what is the weather", "can you search the web", "do you have internet", "tell me today news", "who won the match"],
         [
@@ -207,7 +202,6 @@ INTENTS = [
             "i cannot browse the internet yet. try asking me about ai or coding basics.",
         ],
     ),
-    # 19. Positive / Short acknowledgments
     (
         ["ok", "okay", "okie", "got it", "understood", "alright", "fine", "k", "sounds good", "fair enough"],
         [
@@ -218,7 +212,6 @@ INTENTS = [
             "nice! feel free to test me with a different prompt.",
         ],
     ),
-    # 20. Oh good / Nice / Compliments
     (
         ["good", "oh good", "nice", "very nice", "cool", "awesome", "great job", "well done", "good job", "you are good", "smart", "not bad"],
         [
@@ -229,7 +222,6 @@ INTENTS = [
             "appreciate it! keep tuning and testing my brain.",
         ],
     ),
-    # 21. Laughing / Humor
     (
         ["haha", "hahaha", "lol", "lmao", "funny", "thats funny", "xd", "hehe"],
         [
@@ -239,7 +231,6 @@ INTENTS = [
             "lol, glad we are having fun while training.",
         ],
     ),
-    # 22. Thanks
     (
         ["thanks", "thank you", "thank u", "thx", "ty", "thanks a lot", "many thanks", "thank you so much"],
         [
@@ -250,7 +241,6 @@ INTENTS = [
             "happy to help! good luck with your next training run.",
         ],
     ),
-    # 23. Sorry
     (
         ["sorry", "my bad", "oops", "i am sorry", "sorry about that"],
         [
@@ -260,7 +250,6 @@ INTENTS = [
             "it is totally fine! i do not hold grudges.",
         ],
     ),
-    # 24. Help / Confusion
     (
         ["help", "what", "what do you mean", "i dont understand", "huh", "confused", "repeat that", "say again"],
         [
@@ -270,9 +259,8 @@ INTENTS = [
             "oops, i probably guessed wrong. try asking in shorter, simpler words.",
         ],
     ),
-    # 25. Goodbye
     (
-        ["bye", "goodbye", "see you", "see ya", "cya", "bye bye", "exit", "quit", "catch you later", "talk later"],
+        ["bye", "goodbye", "see you", "see ya", "cya", "bye bye", "catch you later", "talk later"],
         [
             "goodbye! keep training great models.",
             "see you soon! happy coding.",
@@ -281,7 +269,6 @@ INTENTS = [
             "goodbye! see you in the next version of shuone ai.",
         ],
     ),
-    # 26. Polite response to insults / frustration (prevents garbage output!)
     (
         ["fuck you", "stupid", "idiot", "you suck", "you are bad", "shut up", "useless", "dumb bot", "trash", "worst ai", "bad bot", "hate you", "nonsense"],
         [
@@ -292,7 +279,8 @@ INTENTS = [
             "i hear you! small models make weird mistakes until they see more text.",
         ],
     ),
-    # 27. AI definition
+
+    # --- AI & Deep Learning (Strictly Single-Topic Groups) ---
     (
         ["what is ai", "define ai", "explain ai", "artificial intelligence", "what is artificial intelligence", "tell me about ai"],
         [
@@ -302,19 +290,32 @@ INTENTS = [
             "in simple terms, ai helps machines recognize patterns, text, and images.",
         ],
     ),
-    # 28. Machine learning / Deep learning
     (
-        ["what is ml", "what is machine learning", "what is deep learning", "define deep learning", "explain deep learning", "ml vs dl"],
+        ["what is ml", "what is machine learning", "define machine learning", "explain machine learning"],
         [
-            "deep learning uses multi layer neural networks to learn complex patterns.",
-            "machine learning learns from data; deep learning uses deep neural nets.",
-            "deep learning stacks layers of neurons to understand text, audio, or images.",
-            "it is a part of ai where networks adjust weights using large datasets.",
+            "machine learning lets algorithms learn patterns directly from data.",
+            "ml is a part of ai where models improve from examples instead of fixed rules.",
+            "machine learning trains statistical models to predict or classify new inputs.",
         ],
     ),
-    # 29. Neural network
     (
-        ["what is a neural network", "what is neural network", "define neural network", "explain neural network", "how do neurons work"],
+        ["what is dl", "what is deep learning", "define deep learning", "explain deep learning"],
+        [
+            "deep learning uses multi layer neural networks to learn complex patterns.",
+            "deep learning stacks layers of neurons to understand text, audio, or images.",
+            "dl is a subset of ml that tunes deep neural network weights on data.",
+        ],
+    ),
+    (
+        ["ml vs dl", "machine learning vs deep learning", "difference between ml and dl"],
+        [
+            "ml includes many algorithms; deep learning specifically uses deep neural nets.",
+            "deep learning is a part of ml that learns features automatically with layers.",
+            "classic ml often needs hand built features, while dl learns them from raw data.",
+        ],
+    ),
+    (
+        ["what is a neural network", "what is neural network", "define neural network", "explain neural network", "tell me about neural networks"],
         [
             "a neural network is layers of math units that tune weights to cut loss.",
             "it connects weighted inputs through layers to learn useful features.",
@@ -322,7 +323,6 @@ INTENTS = [
             "think of it as connected layers that slowly adjust weights during training.",
         ],
     ),
-    # 30. PyTorch
     (
         ["what is pytorch", "define pytorch", "explain pytorch", "why use pytorch", "tell me about pytorch"],
         [
@@ -332,7 +332,6 @@ INTENTS = [
             "i was built using pytorch tensors, nn modules, and adamw optimization.",
         ],
     ),
-    # 31. Transformer
     (
         ["what is a transformer", "what is transformer", "explain transformer", "define transformer", "tell me about transformers"],
         [
@@ -342,107 +341,200 @@ INTENTS = [
             "a transformer pairs attention blocks with feed forward layers and norms.",
         ],
     ),
-    # 32. Self-attention & Multi-head attention
     (
-        ["what is self attention", "explain self attention", "what is attention", "what is multi head attention", "explain multi head attention"],
+        ["what is self attention", "explain self attention", "what is attention", "define self attention"],
         [
             "self attention lets each token weigh other tokens based on relevance.",
-            "attention helps a model focus on the most useful earlier words.",
-            "multi head attention runs several attention heads in parallel for context.",
-            "it compares queries, keys, and values to gather information across tokens.",
+            "attention helps a model focus on the most useful earlier words in context.",
+            "self attention compares queries, keys, and values across the same sequence.",
         ],
     ),
-    # 33. Backpropagation & Gradient descent
     (
-        ["what is backpropagation", "explain backpropagation", "what is gradient descent", "explain gradient descent", "what is backprop", "how do models learn"],
+        ["what is multi head attention", "explain multi head attention", "define multi head attention", "why multi head attention"],
+        [
+            "multi head attention runs several attention heads in parallel for richer context.",
+            "each attention head can focus on a different pattern, then outputs combine.",
+            "using multiple heads lets a transformer track grammar and meaning at once.",
+        ],
+    ),
+    (
+        ["what is backpropagation", "explain backpropagation", "what is backprop", "define backpropagation"],
         [
             "backprop computes gradients so the optimizer knows how to shift weights.",
-            "gradient descent nudges weights step by step in the direction of lower loss.",
-            "during training, loss flows backward to update every weight slightly.",
-            "backprop finds each weight's error slope, then gradient descent updates it.",
+            "backpropagation sends the error signal backward through every layer.",
+            "it uses the chain rule to find how much each weight caused the loss.",
         ],
     ),
-    # 34. Loss & Cross entropy
     (
-        ["what is loss", "explain loss", "what is training loss", "what is val loss", "what is cross entropy", "why is loss important"],
+        ["what is gradient descent", "explain gradient descent", "define gradient descent", "how does gradient descent work"],
         [
-            "loss measures how far the model prediction is from the right answer.",
-            "lower train loss means better fit; val loss checks unseen examples.",
-            "cross entropy scores how much probability the model gave the true token.",
-            "watching train and val loss together shows whether learning is healthy.",
+            "gradient descent nudges weights step by step in the direction of lower loss.",
+            "it subtracts a small fraction of the gradient from each weight every step.",
+            "gradient descent walks downhill on the loss curve to improve predictions.",
         ],
     ),
-    # 35. Overfitting & Dropout
     (
-        ["what is overfitting", "explain overfitting", "why does a model memorize", "what is dropout", "explain dropout", "how to fix overfitting"],
+        ["what is loss", "explain loss", "what is training loss", "why is loss important"],
+        [
+            "loss measures how far a model prediction is from the true target.",
+            "lower training loss means the model fits the training examples more closely.",
+            "loss gives backprop a numeric error score to minimize during training.",
+        ],
+    ),
+    (
+        ["what is val loss", "what is validation loss", "explain validation loss", "why track val loss"],
+        [
+            "validation loss measures error on held out examples the model did not train on.",
+            "val loss checks if the model generalizes instead of only memorizing training data.",
+            "if val loss rises while train loss drops, the model is starting to overfit.",
+        ],
+    ),
+    (
+        ["what is cross entropy", "explain cross entropy", "what is cross entropy loss"],
+        [
+            "cross entropy scores how much probability the model gave the true next token.",
+            "it is the standard loss function used to train language models.",
+            "cross entropy penalizes confident wrong predictions much harder than small slips.",
+        ],
+    ),
+    (
+        ["what is overfitting", "explain overfitting", "why does a model memorize", "how to fix overfitting"],
         [
             "overfitting is when a model memorizes training data and fails unseen text.",
             "if train loss drops while val loss rises, the model is overfitting.",
-            "dropout randomly turns off neurons during training to reduce memorizing.",
             "more diverse data, dropout, and weight decay help stop overfitting.",
         ],
     ),
-    # 36. Temperature & Top-k
     (
-        ["what is temperature", "explain temperature", "what is top k", "explain top k", "how does sampling work"],
+        ["what is dropout", "explain dropout", "why use dropout", "define dropout"],
         [
-            "temperature controls randomness. low is safe, high gives more variety.",
-            "low temperature picks likely tokens; high temperature tries riskier ones.",
-            "top k keeps only the k most likely next tokens before sampling.",
-            "pairing temperature around 0.6 with top k balances variety and quality.",
+            "dropout randomly turns off neurons during training to reduce memorizing.",
+            "it forces the network to spread knowledge across weights instead of one path.",
+            "dropout is active during training and turned off during eval and chat.",
         ],
     ),
-    # 37. Learning rate & Optimizer
     (
-        ["what is learning rate", "explain learning rate", "what is lr", "what is adamw", "what is an optimizer", "what is cosine lr"],
+        ["what is temperature", "explain temperature", "define temperature", "how does temperature work"],
+        [
+            "temperature controls sampling randomness. low is safe, high adds variety.",
+            "low temperature picks likely tokens; high temperature tries riskier choices.",
+            "dividing logits by temperature sharpens or flattens next token probabilities.",
+        ],
+    ),
+    (
+        ["what is top k", "explain top k", "what is top k sampling", "how does top k work"],
+        [
+            "top k keeps only the k most likely next tokens before random sampling.",
+            "top k sampling blocks unlikely garbage tokens from being chosen.",
+            "using a smaller top k makes character level text much cleaner and steadier.",
+        ],
+    ),
+    (
+        ["what is learning rate", "explain learning rate", "what is lr", "define learning rate"],
         [
             "learning rate sets how big each weight update step is during training.",
             "too high a learning rate diverges; too low makes training very slow.",
-            "adamw is a popular optimizer that adapts step sizes and decays weights.",
-            "cosine decay starts high to learn fast, then lowers lr to settle cleanly.",
+            "fine tuning usually uses a smaller learning rate than pretraining.",
         ],
     ),
-    # 38. Tokenization & BPE
     (
-        ["what is a token", "what is tokenization", "what is bpe", "explain bpe", "character vs bpe", "what is a tokenizer"],
+        ["what is adamw", "what is an optimizer", "explain adamw", "explain optimizer"],
+        [
+            "adamw is a popular optimizer that adapts step sizes and applies weight decay.",
+            "an optimizer uses gradients to update model weights after each backward pass.",
+            "adamw works well for transformers by combining momentum with decoupled decay.",
+        ],
+    ),
+    (
+        ["what is cosine lr", "what is cosine decay", "explain cosine learning rate"],
+        [
+            "cosine decay starts with a higher lr to learn fast, then lowers it smoothly.",
+            "a cosine learning rate schedule helps weights settle cleanly near the end.",
+            "lowering lr along a cosine curve reduces noise in the final training steps.",
+        ],
+    ),
+    (
+        ["what is a token", "what is tokenization", "what is a tokenizer", "explain tokenization"],
         [
             "a token is a chunk of text such as a letter, subword, or whole word.",
             "tokenization converts raw text into integer ids that a model can read.",
-            "bpe merges common letter pairs into subwords so context goes much further.",
-            "character level reads one letter at a time; bpe reads common word pieces.",
+            "a tokenizer maps text to token ids for input and decodes ids back to text.",
         ],
     ),
-    # 39. Pretraining vs Fine-tuning (SFT)
     (
-        ["what is pretraining", "what is fine tuning", "what is sft", "pretrain vs finetune", "what is loss masking"],
+        ["what is bpe", "explain bpe", "what is byte pair encoding", "character vs bpe"],
         [
-            "pretraining teaches general language; fine tuning teaches how to reply.",
-            "sft trains a base model on prompt and reply pairs for chat behavior.",
-            "loss masking ignores user prompts and padding so only replies are scored.",
-            "first learn grammar from lots of text, then tune on clean q and a pairs.",
+            "bpe merges frequent letter pairs into subwords so context goes much further.",
+            "byte pair encoding compresses text into common word pieces instead of letters.",
+            "compared to character level, bpe lets the same block size hold more words.",
         ],
     ),
-    # 40. GPU & CUDA
     (
-        ["what is a gpu", "what is gpu", "what is cuda", "explain cuda", "why use a gpu", "what is rtx 3050"],
+        ["what is pretraining", "explain pretraining", "why pretrain a model"],
         [
-            "a gpu runs thousands of matrix ops at once, speeding up ai training.",
-            "cuda lets pytorch execute tensor math directly on nvidia gpus.",
-            "gpus train neural networks far faster than cpus for parallel math.",
-            "your rtx 3050 uses cuda to train small transformers in minutes.",
+            "pretraining teaches general language by predicting the next token on large text.",
+            "it builds a base brain that learns grammar and words before chat tuning.",
+            "pretraining gives a model general english so fine tuning needs far fewer pairs.",
         ],
     ),
-    # 41. Python & Git
     (
-        ["what is python", "explain python", "what is git", "what is github", "explain git", "what is version control"],
+        ["what is fine tuning", "what is sft", "explain fine tuning", "pretrain vs finetune"],
         [
-            "python is a readable coding language popular for ai and data science.",
-            "git tracks code edits locally so you can safely test and undo changes.",
-            "github hosts git repos online for backup and project sharing.",
-            "commit and push your working code often so progress stays safe.",
+            "sft fine tunes a pretrained base model on prompt and reply pairs for chat.",
+            "pretraining teaches general english; fine tuning teaches how to answer.",
+            "fine tuning updates pretrained weights with a low lr on clean chat examples.",
         ],
     ),
-    # 42. ISRO & Space
+    (
+        ["what is loss masking", "explain loss masking", "why ignore index minus 100"],
+        [
+            "loss masking ignores user prompts and padding so only bot replies are scored.",
+            "setting masked targets to minus 100 tells pytorch cross entropy to skip them.",
+            "without loss masking, a chat model wastes capacity predicting pad tokens.",
+        ],
+    ),
+    (
+        ["what is a gpu", "what is gpu", "why use a gpu", "how do gpus help ai"],
+        [
+            "a gpu runs thousands of matrix ops in parallel, making ai training fast.",
+            "gpus train neural networks far faster than cpus for parallel tensor math.",
+            "graphics cards handle large matrix multiplications needed by transformers.",
+        ],
+    ),
+    (
+        ["what is cuda", "explain cuda", "why use cuda", "define cuda"],
+        [
+            "cuda is nvidia software that lets pytorch run tensor math directly on gpus.",
+            "cuda unlocks parallel gpu cores so neural network training runs much faster.",
+            "pytorch uses cuda to move tensors and model weights onto an nvidia gpu.",
+        ],
+    ),
+    (
+        ["what is python", "explain python", "why use python", "tell me about python"],
+        [
+            "python is a clean, readable programming language widely used for ai.",
+            "python powers deep learning libraries like pytorch and numpy.",
+            "people pick python for ai because it is simple to write and fast to prototype.",
+        ],
+    ),
+    (
+        ["what is git", "explain git", "what is version control", "why use git"],
+        [
+            "git is a version control tool that tracks code edits locally over time.",
+            "git lets you save snapshots as commits and roll back safely if code breaks.",
+            "version control with git keeps experiments organized and easy to compare.",
+        ],
+    ),
+    (
+        ["what is github", "explain github", "why use github", "what is github used for"],
+        [
+            "github hosts git repositories online for backup, sharing, and collaboration.",
+            "you push local git commits to github so your project stays safe in the cloud.",
+            "github is a platform where developers store, review, and share git projects.",
+        ],
+    ),
+
+    # --- ISRO & Space (Strictly Split) ---
     (
         ["what is isro", "explain isro", "tell me about isro", "who is isro", "indian space agency"],
         [
@@ -452,27 +544,48 @@ INTENTS = [
             "isro runs launch vehicles like pslv, gslv, and the heavy lift lvm3.",
         ],
     ),
-    # 43. LVM3 / GSLV / Chandrayaan / Mangalyaan
     (
-        ["what is lvm3", "what is gslv mk3", "what is chandrayaan", "explain chandrayaan", "what is mangalyaan", "tell me about chandrayaan 3"],
+        ["what is lvm3", "what is gslv mk3", "explain lvm3", "tell me about lvm3"],
         [
             "lvm3 is isro heavy lift rocket used to launch chandrayaan missions.",
-            "chandrayaan 3 landed india safely near the south pole of the moon.",
-            "mangalyaan was india mars orbiter mission, reaching mars on its first try.",
-            "lvm3 uses solid boosters, a liquid core, and a cryogenic upper stage.",
+            "lvm3 uses two solid boosters, a liquid core, and a cryogenic upper stage.",
+            "formerly called gslv mk3, lvm3 is india most powerful operational rocket.",
         ],
     ),
-    # 44. Indian Railways overview
     (
-        ["what is indian railways", "tell me about indian railways", "what are locomotives", "electric vs diesel loco"],
+        ["what is chandrayaan", "explain chandrayaan", "tell me about chandrayaan", "tell me about chandrayaan 3"],
         [
-            "indian railways runs one of the largest rail networks in the world.",
-            "electric locos are quiet and fast; diesel locos work without overhead wire.",
-            "prefix w means broad gauge; a is electric ac; d is diesel; p is passenger.",
-            "codes like wap7 and wag9 tell you the gauge, power type, and service role.",
+            "chandrayaan is india lunar exploration program run by isro.",
+            "chandrayaan 3 landed india safely near the south pole of the moon.",
+            "the chandrayaan missions study the moon surface, minerals, and polar water ice.",
         ],
     ),
-    # 45. WAP-7
+    (
+        ["what is mangalyaan", "explain mangalyaan", "tell me about mangalyaan", "what is mars orbiter mission"],
+        [
+            "mangalyaan was india mars orbiter mission, reaching mars on its first try.",
+            "launched by isro in 2013, mangalyaan studied the martian surface and atmosphere.",
+            "mangalyaan made india the first asian nation to enter mars orbit.",
+        ],
+    ),
+
+    # --- Indian Railways (Strictly Split) ---
+    (
+        ["what is indian railways", "tell me about indian railways", "explain indian railways"],
+        [
+            "indian railways operates one of the largest rail networks in the world.",
+            "it connects cities and towns across india with passenger and freight trains.",
+            "indian railways runs thousands of electric and diesel locomotives every day.",
+        ],
+    ),
+    (
+        ["what are locomotives", "explain loco codes", "how do indian railway loco codes work", "electric vs diesel loco"],
+        [
+            "locomotives pull trains; electric ones use overhead wire and diesels use fuel.",
+            "in indian railway codes, w is broad gauge, a is electric ac, and d is diesel.",
+            "loco codes end with p for passenger, g for goods freight, or m for mixed use.",
+        ],
+    ),
     (
         ["what is wap7", "what is wap 7", "explain wap7", "tell me about wap7", "wap7 locomotive"],
         [
@@ -482,44 +595,69 @@ INTENTS = [
             "wap7 is a three phase ac passenger workhorse across major express routes.",
         ],
     ),
-    # 46. WAG-9 & WAP-5
     (
-        ["what is wag9", "what is wag 9", "explain wag9", "tell me about wag9", "what is wap5", "what is wap 5"],
+        ["what is wag9", "what is wag 9", "explain wag9", "tell me about wag9"],
         [
             "wag9 is a heavy duty electric freight locomotive on indian railways.",
             "in wag9, g stands for goods, hauling long and heavy freight trains.",
-            "wap5 is a high speed electric passenger locomotive for premier trains.",
-            "both wag9 and wap5 use modern three phase ac traction motors.",
+            "wag9 uses three phase ac traction motors built for high pulling power.",
         ],
     ),
-    # 47. WDG-4 & WDP-4
     (
-        ["what is wdg4", "what is wdg 4", "explain wdg4", "tell me about wdg4", "what is wdp4", "what is wdp 4"],
+        ["what is wap5", "what is wap 5", "explain wap5", "tell me about wap5"],
+        [
+            "wap5 is a high speed electric passenger locomotive for premier express trains.",
+            "wap5 runs on broad gauge ac electric lines and hauls fast trains like shatabdi.",
+            "in wap5, w is broad gauge, a is ac electric, and p means passenger service.",
+        ],
+    ),
+    (
+        ["what is wdg4", "what is wdg 4", "explain wdg4", "tell me about wdg4"],
         [
             "wdg4 is a powerful diesel electric freight locomotive in india.",
-            "wdp4 is the passenger version designed for higher speed on diesel lines.",
             "in wdg4, d means diesel and g means goods service on broad gauge.",
             "wdg4 locos are famous for their deep turbo sound hauling heavy freight.",
         ],
     ),
-    # 48. Simple math / logic check (honest!)
     (
-        ["what is 2 plus 2", "what is 1 plus 1", "can you do math", "solve an equation"],
+        ["what is wdp4", "what is wdp 4", "explain wdp4", "tell me about wdp4"],
         [
-            "i am a text model, not a calculator, so i can easily mess up math.",
-            "for simple sums, 2 plus 2 is 4, though python is safer for real math.",
-            "small character models are bad at arithmetic. trust python for numbers.",
-            "i mostly learn language patterns, so calculators beat me at math.",
+            "wdp4 is a high speed diesel electric passenger locomotive on indian railways.",
+            "in wdp4, w is broad gauge, d is diesel, and p stands for passenger service.",
+            "wdp4 is the passenger sibling of wdg4, geared for faster express speeds.",
         ],
     ),
-    # 49. Advice / Motivation for coding
+
+    # --- Math & General Coding Tips (Strictly Split) ---
     (
-        ["give me a tip", "study tip", "coding tip", "motivate me", "i am bored", "what should i build next"],
+        ["can you do math", "solve an equation", "are you good at math", "can you calculate"],
+        [
+            "i am a tiny text model, not a calculator, so i can easily mess up math.",
+            "small character models are weak at arithmetic. trust python for real math.",
+            "i only learn text patterns, so a calculator or python is much safer for math.",
+        ],
+    ),
+    (
+        ["what is 2 plus 2", "2 plus 2", "2 + 2"],
+        [
+            "2 plus 2 is 4, though python is safer for bigger math.",
+            "the answer to 2 plus 2 is 4.",
+        ],
+    ),
+    (
+        ["what is 1 plus 1", "1 plus 1", "1 + 1"],
+        [
+            "1 plus 1 is 2, though i am not built as a calculator.",
+            "the answer to 1 plus 1 is 2.",
+        ],
+    ),
+    (
+        ["give me a tip", "study tip", "coding tip", "motivate me", "any advice"],
         [
             "start small, test every change, and push working code to github.",
             "clean data beats a bigger model almost every time in deep learning.",
-            "try adding a small bpe tokenizer next to boost context length.",
             "take a short break, then run one focused experiment at a time.",
+            "always check validation loss on unseen prompts before trusting a model.",
         ],
     ),
 ]
@@ -530,13 +668,11 @@ def build_pairs():
     skipped = 0
 
     for questions, replies in INTENTS:
-        # Pair every question with multiple replies so the model learns a
-        # distribution over varied answers instead of 1-to-1 memorization.
-        for qi, q in enumerate(questions):
+        for q in questions:
             norm_q = normalize(q)
             if not norm_q:
                 continue
-            for ri, a in enumerate(replies):
+            for a in replies:
                 clean_a = " ".join(a.lower().split())
                 entry = f"user: {norm_q}\nshuone: {clean_a}\n"
                 if len(entry) > MAX_LEN:
@@ -565,8 +701,8 @@ def main():
 
     max_len = max(len(p) for p in pairs)
     unique_qs = len({p.split("\n")[0] for p in pairs})
-    print(f"Saved {len(pairs)} diverse Q&A pairs to {out_path}")
-    print(f"Unique user prompts: {unique_qs} | Max pair length: {max_len} chars (limit {MAX_LEN}) | Skipped: {skipped}")
+    print(f"Saved {len(pairs)} clean Q&A pairs to {out_path}")
+    print(f"Intents: {len(INTENTS)} | Unique prompts: {unique_qs} | Max len: {max_len}/{MAX_LEN} | Skipped: {skipped}")
 
 if __name__ == "__main__":
     main()

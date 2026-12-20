@@ -18,31 +18,34 @@ for i in range(0, len(raw_lines) - 1, 2):
     bot_part = raw_lines[i + 1].replace("shuone:", "", 1).strip().lower()
     pairs.append(f"user: {user_part}\nshuone: {bot_part}\n")
 
-random.seed(42)
-random.shuffle(pairs)
-
 MAX_LEN = 144
-X_list, Y_list = [], []
 
-for p in pairs:
-    prompt_len = len(p.split("shuone:")[0]) + len("shuone:")
-    ids = encode(p)[: MAX_LEN + 1]
-    ids += [PAD_ID] * (MAX_LEN + 1 - len(ids))
+def build_tensors(pair_list):
+    X_list, Y_list = [], []
+    for p in pair_list:
+        prompt_len = len(p.split("shuone:")[0]) + len("shuone:")
+        ids = encode(p)[: MAX_LEN + 1]
+        ids += [PAD_ID] * (MAX_LEN + 1 - len(ids))
+        x = ids[:-1]
+        y = [
+            t if (i >= prompt_len - 1 and t != PAD_ID) else -100
+            for i, t in enumerate(ids[1:])
+        ]
+        X_list.append(x)
+        Y_list.append(y)
+    return torch.tensor(X_list, dtype=torch.long), torch.tensor(Y_list, dtype=torch.long)
 
-    x = ids[:-1]
-    y = [
-        t if (i >= prompt_len - 1 and t != PAD_ID) else -100
-        for i, t in enumerate(ids[1:])
-    ]
-    X_list.append(x)
-    Y_list.append(y)
+# Leak-free split by unique user question (15% unseen phrasings in Val)
+qs = sorted({p.split("\n")[0] for p in pairs})
+random.seed(42)
+random.shuffle(qs)
+val_qs = set(qs[: max(1, int(0.15 * len(qs)))])
 
-X_all = torch.tensor(X_list, dtype=torch.long)
-Y_all = torch.tensor(Y_list, dtype=torch.long)
+train_pairs = [p for p in pairs if p.split("\n")[0] not in val_qs]
+val_pairs = [p for p in pairs if p.split("\n")[0] in val_qs]
 
-split_idx = max(1, int(0.85 * len(X_all)))
-X_train, Y_train = X_all[:split_idx], Y_all[:split_idx]
-X_val, Y_val = X_all[split_idx:], Y_all[split_idx:]
+X_train, Y_train = build_tensors(train_pairs)
+X_val, Y_val = build_tensors(val_pairs)
 
 # Load Pretrained 4.8M TinyStories Base Model
 base_ckpt = torch.load("brains/shuone_v1.pth", map_location=device, weights_only=True)
@@ -52,10 +55,10 @@ config["dropout"] = 0.2
 model = ShuOneModel(**config).to(device)
 model.load_state_dict(base_ckpt["model_state"])
 print(f"Loaded Base Brain ({sum(p.numel() for p in model.parameters()):,} params)")
-print(f"Train Pairs: {len(X_train)} | Val Pairs: {len(X_val)}\n")
+print(f"Train: {len(X_train)} pairs ({len(qs) - len(val_qs)} qs) | Val: {len(X_val)} pairs ({len(val_qs)} unseen qs)\n")
 
 batch_size = 32
-max_iters = 1200     # ~30 epochs so Val Loss hits its true floor
+max_iters = 1200
 eval_interval = 100
 max_lr = 2e-4
 min_lr = 2e-5
@@ -107,6 +110,6 @@ for step in range(max_iters + 1):
                 "config": config,
             }, "brains/shuone_chat_v1.pth")
             status = " [Saved Best Brain]"
-        print(f"Step {step:3d} | Train: {loss.item():.4f} | Val: {val_loss:.4f} | {time.time() - start_time:.1f}s{status}")
+        print(f"Step {step:4d} | Train: {loss.item():.4f} | Val: {val_loss:.4f} | {time.time() - start_time:.1f}s{status}")
 
 print(f"\nDone! Best Val Loss: {best_val_loss:.4f} saved to brains/shuone_chat_v1.pth")

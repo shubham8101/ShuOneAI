@@ -1,6 +1,6 @@
 import torch
 from model import ShuOneModel
-from vocab import encode, decode
+from vocab import NEWLINE_ID, encode, decode
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
@@ -18,7 +18,7 @@ while True:
         break
 
     if not prompt:
-        context = torch.zeros((1, 1), dtype=torch.long, device=device)
+        context = torch.tensor([[NEWLINE_ID]], dtype=torch.long, device=device)
     else:
         context = torch.tensor([encode(prompt)], dtype=torch.long, device=device)
 
