@@ -1,0 +1,10 @@
+shuone ai is building india's own ai from scratch.
+india can build powerful and fast ai models.
+neural networks learn patterns from real data.
+deep learning uses layers of neurons on a gpu.
+pytorch makes training neural networks simple and fast.
+every big ai model starts with small experiments.
+consistency and daily practice build great engineers.
+shuone ai is trained locally on an rtx 3050 gpu.
+good data makes any ai model smarter and sharper.
+transformers and attention power modern language models.
