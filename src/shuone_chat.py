@@ -4,8 +4,8 @@ import torch.nn.functional as F
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
-# 1. Load vocabulary from data/data.txt (must match training)
-with open("data/data.txt", "r", encoding="utf-8") as f:
+# 1. Load vocabulary from data/chat_data.txt
+with open("data/chat_data.txt", "r", encoding="utf-8") as f:
     text = f.read().lower()
 
 chars = sorted(list(set(text)))
@@ -13,8 +13,8 @@ vocab_size = len(chars)
 char_to_idx = {ch: i for i, ch in enumerate(chars)}
 idx_to_char = {i: ch for i, ch in enumerate(chars)}
 
-# Model Hyperparameters (must match fifth_ai.py)
-block_size = 32
+# Model Hyperparameters (must match sixth_ai.py)
+block_size = 64
 n_embd = 64
 n_head = 4
 n_layer = 3
@@ -71,7 +71,7 @@ class TransformerBlock(nn.Module):
         x = x + self.ffwd(self.ln2(x))
         return x
 
-class ShuOneMiniGPT(nn.Module):
+class ShuOneChatModel(nn.Module):
     def __init__(self):
         super().__init__()
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
@@ -90,34 +90,36 @@ class ShuOneMiniGPT(nn.Module):
         return self.lm_head(x)
 
     @torch.no_grad()
-    def generate(self, idx, max_new_tokens=180, temperature=0.7):
+    def reply(self, user_text, max_new_tokens=120, temperature=0.4):
+        prompt = f"user: {user_text.strip().lower()}\nshuone: "
+        encoded = [char_to_idx.get(c, char_to_idx[" "]) for c in prompt]
+        idx = torch.tensor([encoded], dtype=torch.long, device=device)
+
+        response = ""
         for _ in range(max_new_tokens):
             idx_cond = idx[:, -block_size:]
             logits = self(idx_cond)
             logits = logits[:, -1, :] / temperature
             probs = F.softmax(logits, dim=-1)
             next_idx = torch.multinomial(probs, num_samples=1)
+            next_char = idx_to_char[next_idx.item()]
+            if next_char == "\n":
+                break
+            response += next_char
             idx = torch.cat((idx, next_idx), dim=1)
-        return idx
+        return response
 
-# 3. Load the upgraded Multi-Head brain
-model = ShuOneMiniGPT().to(device)
-model.load_state_dict(torch.load("brains/shuone_gpt.pth", map_location=device, weights_only=True))
+# 3. Load the instruction-tuned chat brain
+model = ShuOneChatModel().to(device)
+model.load_state_dict(torch.load("brains/shuone_chat_brain.pth", map_location=device, weights_only=True))
 model.eval()
-print("ShuOneAI Multi-Head Brain Loaded! (Type 'exit' to quit)\n")
+print("ShuOneAI Chat Ready! (Type 'exit' to quit)\n")
 
-# 4. Interactive loop
+# 4. Interactive chat loop
 while True:
-    prompt = input("You: ").strip().lower()
-    if prompt == "exit":
+    user_msg = input("You: ").strip()
+    if user_msg.lower() == "exit":
         break
-    if not prompt:
+    if not user_msg:
         continue
-
-    encoded = [char_to_idx.get(c, char_to_idx[" "]) for c in prompt]
-    context = torch.tensor([encoded], dtype=torch.long, device=device)
-    output_ids = model.generate(context, max_new_tokens=180, temperature=0.7)[0].tolist()
-
-    print("\nShuOneAI:")
-    print("".join([idx_to_char[i] for i in output_ids]))
-    print("-" * 45)
+    print(f"ShuOneAI: {model.reply(user_msg)}\n")
