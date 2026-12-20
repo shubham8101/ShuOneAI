@@ -6,15 +6,27 @@ from vocab import VOCAB_SIZE, encode, decode
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 dev_name = torch.cuda.get_device_name(0) if device == "cuda" else "CPU"
-print(f"Training Upgraded ShuOneAI v1 on: {dev_name}")
+print(f"Pre-training ShuOneAI v1 (TinyStories) on: {dev_name}")
 
-# 1. Load dataset using shared vocab.py
-with open("data/shakespeare.txt", "r", encoding="utf-8") as f:
+# 1. Load & clean TinyStories dataset
+with open("data/tinystories.txt", "r", encoding="utf-8") as f:
     text = f.read().replace("\r\n", "\n")
+
+# Clean story separators and smart unicode punctuation for ASCII vocab
+text = text.replace("<|endoftext|>", "\n\n")
+replacements = {
+    "\u201c": '"', "\u201d": '"',
+    "\u2018": "'", "\u2019": "'",
+    "\u2014": "-", "\u2013": "-",
+    "\u2026": "...",
+}
+for bad, good in replacements.items():
+    text = text.replace(bad, good)
 
 data = torch.tensor(encode(text), dtype=torch.long)
 n = int(0.9 * len(data))
 train_data, val_data = data[:n], data[n:]
+print(f"Corpus size: {len(text):,} chars | Train: {len(train_data):,} | Val: {len(val_data):,}")
 
 # Upgraded Config (~4.8M Parameters)
 config = {
@@ -23,11 +35,11 @@ config = {
     "n_embd": 256,
     "n_head": 8,
     "n_layer": 6,
-    "dropout": 0.2,
+    "dropout": 0.15,
 }
 
 batch_size = 64
-max_iters = 4000
+max_iters = 5000
 eval_interval = 500
 max_lr = 6e-4
 min_lr = 6e-5
@@ -99,12 +111,12 @@ for step in range(max_iters + 1):
     scaler.step(optimizer)
     scaler.update()
 
-# Generate with the Best Saved Brain
 ckpt = torch.load("brains/shuone_v1.pth", map_location=device, weights_only=True)
 model.load_state_dict(ckpt["model_state"])
 model.eval()
 
-context = torch.zeros((1, 1), dtype=torch.long, device=device)
-output_ids = model.generate(context, max_new_tokens=300, temperature=0.8, top_k=40)[0].tolist()
-print("\n--- Upgraded ShuOneAI v1 (4.8M Params) Output ---")
+prompt = "Once upon a time, a little robot"
+context = torch.tensor([encode(prompt)], dtype=torch.long, device=device)
+output_ids = model.generate(context, max_new_tokens=300, temperature=0.7, top_k=40)[0].tolist()
+print("\n--- ShuOneAI v1 (TinyStories Modern English) Output ---")
 print(decode(output_ids))

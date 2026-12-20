@@ -25,8 +25,8 @@ while True:
     out_ids = model.generate(
         idx,
         max_new_tokens=120,
-        temperature=0.2,
-        top_k=20,
+        temperature=0.35,
+        top_k=6,
         stop_token_id=NEWLINE_ID,
     )[0].tolist()
 

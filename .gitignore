@@ -5,3 +5,4 @@ venv/
 *.pt
 *.pth
 *.safetensors
+data/tinystories.txt
