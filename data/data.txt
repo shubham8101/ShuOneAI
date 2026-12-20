@@ -1,10 +1,24 @@
-shuone ai is building india's own ai from scratch.
-india can build powerful and fast ai models.
-neural networks learn patterns from real data.
-deep learning uses layers of neurons on a gpu.
-pytorch makes training neural networks simple and fast.
-every big ai model starts with small experiments.
-consistency and daily practice build great engineers.
-shuone ai is trained locally on an rtx 3050 gpu.
-good data makes any ai model smarter and sharper.
-transformers and attention power modern language models.
+shuone ai is an artificial intelligence model built from scratch in india.
+shuone ai is trained locally on an nvidia rtx 3050 laptop gpu using pytorch.
+deep learning models learn language patterns from clean and structured data.
+transformers use self attention to understand context across every word in a sentence.
+multi head attention lets the model focus on grammar, meaning, and structure at the same time.
+every big ai model starts with small experiments and grows step by step.
+good data makes any ai model smarter, faster, and more accurate.
+neural networks adjust weights and biases using backpropagation and gradient descent.
+pytorch makes building, training, and saving neural networks simple and fast.
+india is building powerful technology in artificial intelligence, space exploration, and engineering.
+isro launches rockets like lvm3 and explores the moon with chandrayaan missions.
+indian railways connects cities, towns, and mountains with electric and diesel locomotives.
+powerful locomotives like wap7 and wag9 pull long passenger and freight trains across india.
+engineers solve complex problems by breaking them into smaller, testable parts.
+clean folder structures keep code, datasets, experiments, and trained brains organized.
+saving model weights lets developers load a trained brain without retraining from scratch.
+temperature controls creativity when generating text from a language model.
+low temperature makes the ai focused and predictable.
+high temperature makes the ai more creative and surprising.
+learning rate controls how big each step is during training.
+if the learning rate is too high, the loss explodes to nan.
+if the learning rate is too low, the model learns too slowly.
+consistent practice and real experiments turn beginners into strong ai engineers.
+shuone ai is growing stronger with every new level and experiment.

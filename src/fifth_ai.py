@@ -3,7 +3,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
-print("Training Mini-GPT on:", torch.cuda.get_device_name(0))
+print("Training Multi-Head Mini-GPT on:", torch.cuda.get_device_name(0))
 
 # 1. Load dataset from data/data.txt
 with open("data/data.txt", "r", encoding="utf-8") as f:
@@ -16,12 +16,15 @@ idx_to_char = {i: ch for i, ch in enumerate(chars)}
 
 data = torch.tensor([char_to_idx[c] for c in text], dtype=torch.long, device=device)
 
-# Hyperparameters
-block_size = 16   # Context window (16 characters)
-batch_size = 16
-n_embd = 32       # Embedding size
-max_iters = 1000
-lr = 0.005
+# Upgraded Hyperparameters
+block_size = 32   # 32-character context window
+batch_size = 32
+n_embd = 64       # Bigger embedding size
+n_head = 4        # 4 parallel attention heads (64 / 4 = 16 per head)
+n_layer = 3       # 3 stacked Transformer blocks
+dropout = 0.1
+max_iters = 2000
+lr = 0.003
 
 def get_batch():
     ix = torch.randint(len(data) - block_size, (batch_size,))
@@ -29,7 +32,7 @@ def get_batch():
     y = torch.stack([data[i + 1 : i + block_size + 1] for i in ix])
     return x, y
 
-# 2. Self-Attention Head (The heart of GPT: Query, Key, Value)
+# 2. Single Self-Attention Head
 class SelfAttentionHead(nn.Module):
     def __init__(self, head_size):
         super().__init__()
@@ -37,27 +40,42 @@ class SelfAttentionHead(nn.Module):
         self.query = nn.Linear(n_embd, head_size, bias=False)
         self.value = nn.Linear(n_embd, head_size, bias=False)
         self.register_buffer("tril", torch.tril(torch.ones(block_size, block_size)))
+        self.dropout = nn.Dropout(dropout)
 
     def forward(self, x):
         B, T, C = x.shape
-        k = self.key(x)    # (B, T, head_size)
-        q = self.query(x)  # (B, T, head_size)
-        # Attention scores: how much each character attends to previous characters
-        wei = q @ k.transpose(-2, -1) * (C ** -0.5)
+        k = self.key(x)
+        q = self.query(x)
+        wei = q @ k.transpose(-2, -1) * (k.shape[-1] ** -0.5)
         wei = wei.masked_fill(self.tril[:T, :T] == 0, float("-inf"))
         wei = F.softmax(wei, dim=-1)
+        wei = self.dropout(wei)
         v = self.value(x)
         return wei @ v
 
-# 3. Transformer Block (Attention + FeedForward)
+# 3. Multi-Head Attention (4 heads running in parallel)
+class MultiHeadAttention(nn.Module):
+    def __init__(self, num_heads, head_size):
+        super().__init__()
+        self.heads = nn.ModuleList([SelfAttentionHead(head_size) for _ in range(num_heads)])
+        self.proj = nn.Linear(n_embd, n_embd)
+        self.dropout = nn.Dropout(dropout)
+
+    def forward(self, x):
+        out = torch.cat([h(x) for h in self.heads], dim=-1)
+        return self.dropout(self.proj(out))
+
+# 4. Transformer Block
 class TransformerBlock(nn.Module):
     def __init__(self):
         super().__init__()
-        self.sa = SelfAttentionHead(n_embd)
+        head_size = n_embd // n_head
+        self.sa = MultiHeadAttention(n_head, head_size)
         self.ffwd = nn.Sequential(
             nn.Linear(n_embd, 4 * n_embd),
             nn.ReLU(),
             nn.Linear(4 * n_embd, n_embd),
+            nn.Dropout(dropout),
         )
         self.ln1 = nn.LayerNorm(n_embd)
         self.ln2 = nn.LayerNorm(n_embd)
@@ -67,14 +85,13 @@ class TransformerBlock(nn.Module):
         x = x + self.ffwd(self.ln2(x))
         return x
 
-# 4. Mini-GPT Model
+# 5. Upgraded ShuOne Mini-GPT
 class ShuOneMiniGPT(nn.Module):
     def __init__(self):
         super().__init__()
         self.token_embedding = nn.Embedding(vocab_size, n_embd)
         self.position_embedding = nn.Embedding(block_size, n_embd)
-        self.block1 = TransformerBlock()
-        self.block2 = TransformerBlock()
+        self.blocks = nn.Sequential(*[TransformerBlock() for _ in range(n_layer)])
         self.ln_f = nn.LayerNorm(n_embd)
         self.lm_head = nn.Linear(n_embd, vocab_size)
 
@@ -83,8 +100,7 @@ class ShuOneMiniGPT(nn.Module):
         tok_emb = self.token_embedding(idx)
         pos_emb = self.position_embedding(torch.arange(T, device=device))
         x = tok_emb + pos_emb
-        x = self.block1(x)
-        x = self.block2(x)
+        x = self.blocks(x)
         x = self.ln_f(x)
         logits = self.lm_head(x)
 
@@ -93,7 +109,8 @@ class ShuOneMiniGPT(nn.Module):
             loss = F.cross_entropy(logits.view(B * T, vocab_size), targets.view(B * T))
         return logits, loss
 
-    def generate(self, idx, max_new_tokens=150, temperature=0.8):
+    @torch.no_grad()
+    def generate(self, idx, max_new_tokens=200, temperature=0.7):
         for _ in range(max_new_tokens):
             idx_cond = idx[:, -block_size:]
             logits, _ = self(idx_cond)
@@ -104,9 +121,10 @@ class ShuOneMiniGPT(nn.Module):
         return idx
 
 model = ShuOneMiniGPT().to(device)
+print(f"Total Parameters: {sum(p.numel() for p in model.parameters()):,}")
 optimizer = torch.optim.AdamW(model.parameters(), lr=lr)
 
-# 5. Training Loop
+# 6. Training Loop
 for step in range(max_iters):
     xb, yb = get_batch()
     logits, loss = model(xb, yb)
@@ -115,16 +133,17 @@ for step in range(max_iters):
     loss.backward()
     optimizer.step()
 
-    if step % 200 == 0:
+    if step % 400 == 0:
         print(f"Step {step} | Loss: {loss.item():.4f}")
 
-# Save Mini-GPT brain in brains/
+# Save upgraded brain
 torch.save(model.state_dict(), "brains/shuone_gpt.pth")
-print("\nMini-GPT brain saved to brains/shuone_gpt.pth!")
+print("\nUpgraded Multi-Head GPT brain saved to brains/shuone_gpt.pth!")
 
-# 6. Test Generation
+# 7. Test Generation (eval mode turns off dropout)
+model.eval()
 seed = "shuone ai"
 context = torch.tensor([[char_to_idx[c] for c in seed]], dtype=torch.long, device=device)
-output_ids = model.generate(context, max_new_tokens=150, temperature=0.7)[0].tolist()
-print("\n--- ShuOne Mini-GPT Output ---")
+output_ids = model.generate(context, max_new_tokens=200, temperature=0.7)[0].tolist()
+print("\n--- ShuOne Multi-Head GPT Output ---")
 print("".join([idx_to_char[i] for i in output_ids]))
