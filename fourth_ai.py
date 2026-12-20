@@ -56,6 +56,10 @@ for step in range(800):
     if step % 200 == 0:
         print(f"Step {step} | Loss: {loss.item():.4f}")
 
+# Save the trained AI brain!
+torch.save(model.state_dict(), "shuone_brain.pth")
+print("\nBrain saved to shuone_brain.pth!")
+
 # 5. Generate text with Temperature (Creativity control)
 def generate(seed, length=120, temperature=0.8):
     generated = seed.lower()
