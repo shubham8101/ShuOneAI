@@ -5,7 +5,7 @@ device = "cuda" if torch.cuda.is_available() else "cpu"
 print("Training on:", torch.cuda.get_device_name(0))
 
 # 1. Read training data from external file (data.txt)
-with open("data.txt", "r", encoding="utf-8") as f:
+with open("data/data.txt", "r", encoding="utf-8") as f:
     text = f.read().lower()
 
 # 2. Tokenizer
@@ -57,8 +57,8 @@ for step in range(800):
         print(f"Step {step} | Loss: {loss.item():.4f}")
 
 # Save the trained AI brain!
-torch.save(model.state_dict(), "shuone_brain.pth")
-print("\nBrain saved to shuone_brain.pth!")
+torch.save(model.state_dict(), "brains/shuone_brain.pth")
+print("\nBrain saved to brains/shuone_brain.pth!")
 
 # 5. Generate text with Temperature (Creativity control)
 def generate(seed, length=120, temperature=0.8):

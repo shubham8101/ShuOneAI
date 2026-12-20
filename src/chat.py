@@ -4,7 +4,7 @@ import torch.nn as nn
 device = "cuda" if torch.cuda.is_available() else "cpu"
 
 # 1. Load vocabulary from data.txt (must match training)
-with open("data.txt", "r", encoding="utf-8") as f:
+with open("data/data.txt", "r", encoding="utf-8") as f:
     text = f.read().lower()
 
 chars = sorted(list(set(text)))
@@ -32,7 +32,7 @@ class ShuOneTinyLM(nn.Module):
 
 # 3. Load the saved brain (NO training needed!)
 model = ShuOneTinyLM().to(device)
-model.load_state_dict(torch.load("shuone_brain.pth", map_location=device, weights_only=True))
+model.load_state_dict(torch.load("brains/shuone_brain.pth", map_location=device, weights_only=True))
 model.eval()
 print("ShuOneAI Brain Loaded! (Type 'exit' to quit)\n")
 
