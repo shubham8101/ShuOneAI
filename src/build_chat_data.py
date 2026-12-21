@@ -5,7 +5,7 @@ for ShuOneAI Supervised Fine-Tuning (SFT) from hand-written intent templates.
 
 Rule: Every reply inside an intent group is a factually valid answer
 to EVERY question phrasing in that same group (zero cross-contamination).
-Every pair fits within MAX_LEN = 144 chars and uses shared vocab.py normalization.
+Every pair fits within MAX_LEN = 144 chars and uses shared normalize().
 """
 
 import os
@@ -170,7 +170,7 @@ INTENTS = [
     (
         ["how do you work", "how are you trained", "how do you reply", "how does shuone work", "explain how you work", "what is your architecture"],
         [
-            "i use a decoder only transformer that predicts one character at a time.",
+            "i use a decoder only transformer that predicts one token at a time.",
             "i pretrain on stories for english, then fine tune on chat examples.",
             "i convert your text into ids, run self attention, and sample the next token.",
             "my brain stacks transformer blocks with attention, layernorm, and gelu.",
@@ -189,7 +189,7 @@ INTENTS = [
         [
             "i am still tiny and learning on one laptop, so i often make mistakes.",
             "not very smart yet! better data and more training help me improve.",
-            "my brain has only 4.8 million params, so i only know short basics.",
+            "my brain has only about 5.3 million params, so i only know short basics.",
             "i am small on purpose so i can train locally on an rtx 3050.",
         ],
     ),
@@ -280,6 +280,40 @@ INTENTS = [
         ],
     ),
 
+    # --- Scope Boundaries & Creative Requests (NEW) ---
+    (
+        ["tell me a story", "tell me story", "write a story", "tell a story", "make a story", "say a story", "give me a story", "story please", "can you tell a story"],
+        [
+            "i cannot tell good stories yet because my chat data only covers short basics.",
+            "my chat brain only handles short q&a right now, not full stories.",
+            "sorry, i am not tuned for storytelling yet. ask me about ai, isro, or trains!",
+        ],
+    ),
+    (
+        ["tell me a joke", "tell a joke", "say a joke", "joke", "joke please", "make me laugh", "know any jokes"],
+        [
+            "why did the model overfit? it memorized the exact test sheet too hard!",
+            "my jokes are tiny: i eat tons of data, yet i still have no byte to spare.",
+            "i tried telling a joke, but my temperature was too low to be funny.",
+        ],
+    ),
+    (
+        ["write a poem", "write a song", "sing a song", "write an essay", "tell me a poem", "make a song"],
+        [
+            "i am only tuned for short factual answers, not poems, songs, or essays yet.",
+            "sorry, i cannot write poems or songs well yet with my small chat dataset.",
+            "my brain is too small for creative writing right now. try simple ai questions.",
+        ],
+    ),
+    (
+        ["open youtube", "play music", "play a song", "send an email", "set an alarm", "call my friend", "make a phone call", "download a file", "book a ticket", "take a photo"],
+        [
+            "i am just a text model in your terminal, so i cannot open apps or do actions.",
+            "sorry, i have no tools or phone controls. i can only reply with text here.",
+            "i cannot run device actions or open apps yet. try asking a basic question.",
+        ],
+    ),
+
     # --- AI & Deep Learning (Strictly Single-Topic Groups) ---
     (
         ["what is ai", "define ai", "explain ai", "artificial intelligence", "what is artificial intelligence", "tell me about ai"],
@@ -324,7 +358,7 @@ INTENTS = [
         ],
     ),
     (
-        ["what is pytorch", "define pytorch", "explain pytorch", "why use pytorch", "tell me about pytorch"],
+        ["what is pytorch", "define pytorch", "explain pytorch", "why use pytorch", "tell me about pytorch", "pytorch"],
         [
             "pytorch is a deep learning library for building and training models on gpus.",
             "it is a python framework that handles tensors, autograd, and neural nets.",
@@ -426,7 +460,7 @@ INTENTS = [
         [
             "top k keeps only the k most likely next tokens before random sampling.",
             "top k sampling blocks unlikely garbage tokens from being chosen.",
-            "using a smaller top k makes character level text much cleaner and steadier.",
+            "using a smaller top k makes generated text much cleaner and steadier.",
         ],
     ),
     (
@@ -510,11 +544,28 @@ INTENTS = [
         ],
     ),
     (
-        ["what is python", "explain python", "why use python", "tell me about python"],
+        ["what is python", "explain python", "why use python", "tell me about python", "python"],
         [
             "python is a clean, readable programming language widely used for ai.",
             "python powers deep learning libraries like pytorch and numpy.",
             "people pick python for ai because it is simple to write and fast to prototype.",
+        ],
+    ),
+    # --- Hello World (NEW - split so it never triggers Greeting!) ---
+    (
+        ["what is hello world", "hello world", "explain hello world", "define hello world", "what is hello world program"],
+        [
+            "hello world is a classic first program that prints a short greeting.",
+            "in coding, hello world tests that your setup runs with one print line.",
+            "it is the simplest starter program, like print('hello world') in python.",
+        ],
+    ),
+    (
+        ["write hello world", "make hello world code", "code hello world", "ok make code hello world", "print hello world", "python hello world", "show hello world code"],
+        [
+            "in python, you can write: print('hello world')",
+            "try this one line in python: print('hello world')",
+            "the simplest python hello world program is: print('hello world')",
         ],
     ),
     (
@@ -536,7 +587,7 @@ INTENTS = [
 
     # --- ISRO & Space (Strictly Split) ---
     (
-        ["what is isro", "explain isro", "tell me about isro", "who is isro", "indian space agency"],
+        ["what is isro", "explain isro", "tell me about isro", "who is isro", "indian space agency", "isro"],
         [
             "isro is india space research agency behind chandrayaan and mangalyaan.",
             "the indian space research organisation builds rockets and satellites.",
@@ -545,7 +596,7 @@ INTENTS = [
         ],
     ),
     (
-        ["what is lvm3", "what is gslv mk3", "explain lvm3", "tell me about lvm3"],
+        ["what is lvm3", "what is gslv mk3", "explain lvm3", "tell me about lvm3", "lvm3"],
         [
             "lvm3 is isro heavy lift rocket used to launch chandrayaan missions.",
             "lvm3 uses two solid boosters, a liquid core, and a cryogenic upper stage.",
@@ -587,7 +638,7 @@ INTENTS = [
         ],
     ),
     (
-        ["what is wap7", "what is wap 7", "explain wap7", "tell me about wap7", "wap7 locomotive"],
+        ["what is wap7", "what is wap 7", "explain wap7", "tell me about wap7", "wap7 locomotive", "wap7"],
         [
             "wap7 is a powerful electric passenger locomotive used by indian railways.",
             "wap7 handles fast express trains across electrified broad gauge routes.",
@@ -596,7 +647,7 @@ INTENTS = [
         ],
     ),
     (
-        ["what is wag9", "what is wag 9", "explain wag9", "tell me about wag9"],
+        ["what is wag9", "what is wag 9", "explain wag9", "tell me about wag9", "wag9"],
         [
             "wag9 is a heavy duty electric freight locomotive on indian railways.",
             "in wag9, g stands for goods, hauling long and heavy freight trains.",
@@ -604,7 +655,7 @@ INTENTS = [
         ],
     ),
     (
-        ["what is wap5", "what is wap 5", "explain wap5", "tell me about wap5"],
+        ["what is wap5", "what is wap 5", "explain wap5", "tell me about wap5", "wap5"],
         [
             "wap5 is a high speed electric passenger locomotive for premier express trains.",
             "wap5 runs on broad gauge ac electric lines and hauls fast trains like shatabdi.",
@@ -612,7 +663,7 @@ INTENTS = [
         ],
     ),
     (
-        ["what is wdg4", "what is wdg 4", "explain wdg4", "tell me about wdg4"],
+        ["what is wdg4", "what is wdg 4", "explain wdg4", "tell me about wdg4", "wdg4"],
         [
             "wdg4 is a powerful diesel electric freight locomotive in india.",
             "in wdg4, d means diesel and g means goods service on broad gauge.",
@@ -620,7 +671,7 @@ INTENTS = [
         ],
     ),
     (
-        ["what is wdp4", "what is wdp 4", "explain wdp4", "tell me about wdp4"],
+        ["what is wdp4", "what is wdp 4", "explain wdp4", "tell me about wdp4", "wdp4"],
         [
             "wdp4 is a high speed diesel electric passenger locomotive on indian railways.",
             "in wdp4, w is broad gauge, d is diesel, and p stands for passenger service.",
@@ -630,10 +681,15 @@ INTENTS = [
 
     # --- Math & General Coding Tips (Strictly Split) ---
     (
-        ["can you do math", "solve an equation", "are you good at math", "can you calculate"],
+        [
+            "can you do math", "can you do maths", "solve an equation", "are you good at math",
+            "can you calculate", "can you help to maths", "can you help with math",
+            "can you help with maths", "help me with math", "help me with maths",
+            "solve math", "do math", "math", "maths",
+        ],
         [
             "i am a tiny text model, not a calculator, so i can easily mess up math.",
-            "small character models are weak at arithmetic. trust python for real math.",
+            "small language models are weak at arithmetic. trust python for real math.",
             "i only learn text patterns, so a calculator or python is much safer for math.",
         ],
     ),
@@ -658,6 +714,42 @@ INTENTS = [
             "clean data beats a bigger model almost every time in deep learning.",
             "take a short break, then run one focused experiment at a time.",
             "always check validation loss on unseen prompts before trusting a model.",
+        ],
+    ),
+
+    # --- Honest Unknown-Topic Fallback (NEW) ---
+    # Teaches the model to say "i do not know" instead of guessing random refusals.
+    (
+        [
+            "who is the president", "who is the prime minister", "capital of france",
+            "where is taj mahal", "what is photosynthesis", "how to cook rice",
+            "recipe for tea", "what is cricket", "who won the world cup",
+            "tell me about dinosaurs", "what is bitcoin", "how does a car engine work",
+            "what is gravity", "who invented the telephone", "when was india independent",
+            "what is dna", "explain black holes", "what is the speed of light",
+            "what is economics", "recommend a movie", "best laptop to buy",
+            "what is javascript", "explain html and css", "what is java",
+            "what is c plus plus", "what is sql", "what is react",
+            "what is the meaning of life", "how to make money", "how to learn driving",
+            "i have a headache", "what medicine should i take", "pizza",
+            "cricket", "football", "guitar", "mango", "elephant",
+            "taj mahal", "coffee", "banana", "history of india",
+            "explain stock market", "how do airplanes fly", "what is chemistry",
+            "who wrote hamlet", "what is a volcano", "explain quantum physics",
+        ],
+        [
+            "i do not know about that yet. my dataset only covers ai, python, isro, and trains.",
+            "sorry, that topic is outside my training data right now.",
+            "i have not learned about that yet. try asking about ai, pytorch, or railways.",
+            "i do not know the answer to that yet because my dataset is still small.",
+        ],
+    ),
+    (
+        ["asdf", "asdfgh", "xyz123", "blah blah", "qwerty", "random words", "123456", "foo bar"],
+        [
+            "i did not understand that. try asking a short question about ai, space, or trains.",
+            "hmm, that looks unfamiliar to me. try simple words like what is pytorch.",
+            "sorry, i could not make sense of that. ask me about topics in my training data.",
         ],
     ),
 ]
